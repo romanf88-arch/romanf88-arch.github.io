@@ -1,13 +1,15 @@
 // Service worker: keeps the app's own files so it opens and runs study sessions with no connection.
 // The build replaces the version marker, so each build gets its own cache.
 // It only ever deletes caches whose names start with "rara-demo-", because other projects share this origin.
-const VERSION = 'e369240305';
+const VERSION = '56ae19bb18';
 const SHELL = `rara-demo-shell-${VERSION}`;
 const RUNTIME = 'rara-demo-pictures-v2';
 // The place game's pictures: kept after the first view, so the place shows offline. Each address carries
 // a hash of its file (?v=), so a redrawn picture is a new address.
 const PLACE = 'rara-demo-place-v2'; // v2: the front-view pictures; the old isometric ones are dropped
-const MAX_KEPT = 300; // pictures and font files kept; the oldest go first
+// Pictures and font files kept; the oldest go first. Tiles load 330-pixel copies (about 10 to 60 KB), so a library
+// of several hundred words fits.
+const MAX_KEPT = 800;
 // The build writes the list of code chunks here. Their names carry a hash, so they need no version.
 const CHUNKS = ["chunks/chunk-5TX7HGKH.js","chunks/chunk-AYVM5KIR.js","chunks/chunk-B4OTS6TB.js","chunks/chunk-QW6F5W6V.js","chunks/firebase-H5BMUVF7.js","chunks/fsrs-3-LNXTHKIW.js","chunks/fsrs-4-2YH3J2O3.js","chunks/fsrs-4dot5-GLEV7H4B.js","chunks/fsrs-5-HHS7TBDM.js","chunks/fsrs-6-RGFEKB5D.js","chunks/fsrs-7-UHXROZYE.js"];
 const FILES = [
@@ -74,13 +76,22 @@ self.addEventListener('fetch', (event) => {
         const response = await fetch(request);
         // Pictures are requested with CORS, so they arrive as ordinary responses. A browser counts an
         // unreadable ("opaque") response as several megabytes, so only the one font stylesheet may be opaque.
-        if (response.ok || (isFont && response.type === 'opaque')) {
-          await cache.put(request, response.clone());
-          const keys = await cache.keys();
-          if (keys.length > MAX_KEPT) await Promise.all(keys.slice(0, keys.length - MAX_KEPT).map((key) => cache.delete(key)));
-        }
+        // The page gets the picture at once; it is stored afterward, so storing never holds it back.
+        if (response.ok || (isFont && response.type === 'opaque')) event.waitUntil(keep(cache, request, response.clone()));
         return response;
       }),
     );
   }
 });
+
+// Store a picture, and every 25 pictures drop the oldest beyond MAX_KEPT. Listing the cache is slow, so it is
+// not done for each picture.
+let keptSince = 0;
+async function keep(cache, request, response) {
+  await cache.put(request, response);
+  keptSince += 1;
+  if (keptSince < 25) return;
+  keptSince = 0;
+  const keys = await cache.keys();
+  if (keys.length > MAX_KEPT) await Promise.all(keys.slice(0, keys.length - MAX_KEPT).map((key) => cache.delete(key)));
+}
