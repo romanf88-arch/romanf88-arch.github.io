@@ -1,7 +1,7 @@
 // Service worker: keeps the app's own files so it opens and runs study sessions with no connection.
 // The build replaces the version marker, so each build gets its own cache.
 // It only ever deletes caches whose names start with "rara-demo-", because other projects share this origin.
-const VERSION = '6e982850a9';
+const VERSION = 'e369240305';
 const SHELL = `rara-demo-shell-${VERSION}`;
 const RUNTIME = 'rara-demo-pictures-v2';
 // The place game's pictures: kept after the first view, so the place shows offline. Each address carries
